@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172033">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Multi Tournoi V2</title>
+<style>
+:root{--nav:#172033;--orange:#c75c00;--bg:#f4f6f9;--card:#fff;--line:#ccd2dd;--ok:#19733a;--bad:#b00020;--txt:#161922;--muted:#5b6270}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--nav);color:#fff;padding:12px 16px;border-bottom:4px solid var(--orange);display:flex;gap:12px;align-items:center}
+header b{font-size:18px;letter-spacing:.8px}header small{margin-left:auto;color:#cbd1dc}
+.wrap{max-width:1100px;margin:auto;padding:16px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px;box-shadow:0 2px 8px #0000000d}
+h2{margin:0 0 12px;color:var(--orange);font-size:20px}label{display:block;font-size:12px;font-weight:800;text-transform:uppercase;color:var(--muted);margin:10px 0 5px}
+input,textarea,button{font:inherit}input,textarea{width:100%;padding:10px;border:2px solid var(--line);border-radius:7px;background:#fff}textarea{min-height:95px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{border:0;border-radius:7px;padding:10px 14px;font-weight:800;cursor:pointer}.primary{background:var(--orange);color:#fff}.secondary{background:#e7ebf1;color:#1d2636}.danger{background:#ffe7eb;color:var(--bad)}.small{padding:7px 10px;font-size:13px}
+.pool{border:2px solid var(--nav);border-radius:9px;overflow:hidden;background:#fff}.poolHead{background:var(--nav);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:8px}.poolHead strong{color:#ff9a42}.poolBody{padding:10px}
+.teamLine{display:flex;gap:7px;margin:6px 0}.match{display:grid;grid-template-columns:1fr 58px 20px 58px 1fr;gap:6px;align-items:center;padding:8px;border-top:1px solid #e4e7ed}.match span:last-child{text-align:right}
+.score{text-align:center;font-weight:900;padding:7px}.done{background:#eef9f1}.notice{padding:10px;border-radius:7px;background:#fff5e9;color:#754000;margin:10px 0}.ok{background:#e7f7ec;color:var(--ok)}.bad{background:#fde9ed;color:var(--bad)}
+.hidden{display:none!important}.modalBg{position:fixed;inset:0;background:#0009;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px}.modalBox{background:#fff;border-radius:12px;padding:16px;max-width:520px;width:100%;max-height:94vh;overflow:auto;text-align:center}.qrCanvas{width:min(78vw,360px);height:min(78vw,360px);image-rendering:pixelated;background:#fff;border:10px solid #fff}.cameraHint{font-size:13px;color:var(--muted);margin:8px 0}.pill{display:inline-block;padding:3px 7px;border-radius:99px;background:#edf0f5;color:#222;font-size:12px;font-weight:800}.student .teacherOnly{display:none!important}.teacher .studentOnly{display:none!important}
+code{word-break:break-all;background:#eef0f4;padding:2px 4px;border-radius:4px}@media(max-width:650px){header small{display:none}.match{grid-template-columns:1fr 48px 14px 48px 1fr;font-size:13px}.wrap{padding:10px}.card{padding:12px}}
+</style>
+<script src="qrcode-local.js"></script>
+</head>
+<body class="teacher">
+<header><b>🏆 Multi Tournoi V2</b><small id="net">Hors-ligne prêt</small></header>
+<div class="wrap">
+<section class="teacherOnly">
+<div class="card">
+<h2>1. Préparer les poules</h2>
+<div class="grid">
+<div><label>Nom du tournoi</label><input id="title" value="Tournoi EPS"></div>
+<div><label>Nombre de poules</label><input id="poolCount" type="number" min="1" max="20" value="2"></div>
+<div><label>Équipes par poule</label><input id="teamCount" type="number" min="2" max="8" value="3"></div>
+</div>
+<div class="row" style="margin-top:12px">
+<button class="btn primary" onclick="generatePools()">Créer / recréer</button>
+<button class="btn secondary" onclick="save()">Enregistrer</button>
+<button class="btn danger" onclick="resetAll()">Tout effacer</button>
+</div>
+<div class="notice">Chaque poule possède un identifiant distinct. Les résultats de la poule 1 ne peuvent donc pas être importés dans la poule 2.</div>
+</div>
+
+<div id="pools" class="grid"></div>
+
+<div class="card">
+<h2>2. Importer les résultats reçus</h2>
+<label>Code résultat envoyé par le téléphone élève</label>
+<textarea id="importCode" placeholder="Coller ici le code résultat"></textarea>
+<div class="row"><button class="btn primary" onclick="openResultScanner()">📷 Scanner le QR résultat</button><button class="btn secondary" onclick="importResults()">Importer le code</button><button class="btn secondary" onclick="pasteImport()">Coller</button></div>
+<div id="importMsg"></div>
+</div>
+
+<div class="card">
+<h2>Sauvegarde</h2>
+<div class="row">
+<button class="btn secondary" onclick="exportBackup()">Exporter un fichier</button>
+<label class="btn secondary" style="margin:0;text-transform:none;color:inherit">Importer un fichier
+<input type="file" accept="application/json" class="hidden" onchange="importBackup(event)">
+</label>
+</div>
+</div>
+</section>
+
+<section class="studentOnly">
+<div class="card">
+<h2 id="studentTitle">Feuille de poule</h2>
+<div id="studentInfo" class="notice"></div>
+<div id="studentMatches"></div>
+<div class="row" style="margin-top:14px">
+<button class="btn primary" onclick="showStudentQr()">Afficher le QR résultat</button>
+<button class="btn secondary" onclick="sendStudentResults()">Partager autrement</button>
+<button class="btn secondary" onclick="copyStudentResults()">Copier le code</button>
+</div>
+<div id="studentMsg"></div>
+</div>
+</section>
+</div>
+
+<script>
+const KEY='multi-tournoi-v2';
+let state={title:'Tournoi EPS',pools:[]};
+let studentData=null;
+const $=id=>document.getElementById(id);
+const uid=()=>Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4);
+
+function enc(o){return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_')}
+function dec(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return JSON.parse(decodeURIComponent(escape(atob(s))))}
+function drawQr(text,title,hint){
+  const qr=new LocalQRCode(-1,1);qr.addData(text);qr.make();
+  const canvas=$('qrCanvas'),n=qr.getModuleCount(),quiet=4,px=Math.max(4,Math.floor(360/(n+quiet*2)));
+  canvas.width=canvas.height=(n+quiet*2)*px;const c=canvas.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,canvas.width,canvas.height);c.fillStyle='#000';
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))c.fillRect((x+quiet)*px,(y+quiet)*px,px,px);
+  $('qrModalTitle').textContent=title;$('qrModalText').textContent=hint;$('qrModal').classList.remove('hidden');
+}
+function closeQrModal(){$('qrModal').classList.add('hidden')}
+
+function esc(s){return String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))}
+function roundRobin(teams){let out=[];for(let i=0;i<teams.length;i++)for(let j=i+1;j<teams.length;j++)out.push({id:uid(),a:i,b:j,s1:'',s2:'',done:false});return out}
+
+function generatePools(){
+  if(state.pools.length&&!confirm('Recréer les poules effacera les matchs actuels. Continuer ?'))return;
+  const pc=+$('poolCount').value||1,tc=+$('teamCount').value||3;
+  state.title=$('title').value.trim()||'Tournoi EPS';state.pools=[];
+  for(let p=0;p<pc;p++){let teams=[];for(let t=0;t<tc;t++)teams.push('Équipe '+(t+1));state.pools.push({id:uid(),name:'Poule '+(p+1),teams,matches:roundRobin(teams)})}
+  saveSilent();render();
+}
+function save(){state.title=$('title').value.trim()||state.title;saveSilent();message('Sauvegarde locale effectuée.','ok')}
+function saveSilent(){localStorage.setItem(KEY,JSON.stringify(state))}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.pools)state=s}catch(e){}$('title').value=state.title;render()}
+
+function render(){
+  const box=$('pools');box.innerHTML='';
+  state.pools.forEach((p,pi)=>{
+    const d=document.createElement('div');d.className='pool';
+    const teams=p.teams.map((t,ti)=>`<div class="teamLine"><input value="${esc(t)}" onchange="renameTeam(${pi},${ti},this.value)"></div>`).join('');
+    const matches=p.matches.map((m,mi)=>matchHtml(p,m,pi,mi)).join('');
+    d.innerHTML=`<div class="poolHead"><strong>${esc(p.name)}</strong><span class="pill">${p.matches.length} matchs</span></div>
+    <div class="poolBody">${teams}<div class="row">
+    <button class="btn primary small" onclick="showPoolQr(${pi})">▦ Afficher le QR de la poule</button>
+    <button class="btn secondary small" onclick="sharePool(${pi})">📤 Partager le lien</button>
+    <button class="btn secondary small" onclick="copyPoolLink(${pi})">Copier le lien</button>
+    <button class="btn secondary small" onclick="downloadStudentFile(${pi})">Télécharger la feuille</button>
+    <button class="btn secondary small" onclick="clearPool(${pi})">Effacer les scores</button>
+    </div></div>${matches}`;
+    box.appendChild(d);
+  });
+}
+function matchHtml(p,m,pi,mi){return `<div class="match ${m.done?'done':''}"><span>${esc(p.teams[m.a])}</span><input class="score" type="number" min="0" value="${m.s1}" onchange="score(${pi},${mi},1,this.value)"><b>–</b><input class="score" type="number" min="0" value="${m.s2}" onchange="score(${pi},${mi},2,this.value)"><span>${esc(p.teams[m.b])}</span></div>`}
+function renameTeam(pi,ti,v){state.pools[pi].teams[ti]=v.trim()||('Équipe '+(ti+1));saveSilent();render()}
+function score(pi,mi,n,v){const m=state.pools[pi].matches[mi];m[n===1?'s1':'s2']=v;m.done=m.s1!==''&&m.s2!=='';saveSilent();render()}
+function clearPool(pi){state.pools[pi].matches.forEach(m=>{m.s1='';m.s2='';m.done=false});saveSilent();render()}
+
+function payloadFor(p){return {v:2,t:state.title,p:{id:p.id,name:p.name,teams:p.teams,matches:p.matches.map(m=>({id:m.id,a:m.a,b:m.b}))}}}
+function poolUrl(pi){return location.href.split('#')[0]+'#p='+enc(payloadFor(state.pools[pi]))}
+function showPoolQr(pi){const p=state.pools[pi];drawQr(poolUrl(pi),state.title+' — '+p.name,'Les élèves scannent ce QR. Le téléphone doit avoir ouvert l’application au moins une fois avant de passer hors ligne.')}
+
+async function sharePool(pi){
+  const p=state.pools[pi],url=poolUrl(pi);
+  try{
+    if(navigator.share)await navigator.share({title:state.title+' — '+p.name,text:'Saisissez les scores de votre poule.',url});
+    else{await navigator.clipboard.writeText(url);alert('Lien copié. Envoyez-le aux élèves.')}
+  }catch(e){}
+}
+async function copyPoolLink(pi){await navigator.clipboard.writeText(poolUrl(pi));alert('Lien copié.')}
+
+function downloadStudentFile(pi){
+  const p=state.pools[pi],payload=enc(payloadFor(p));
+  const source='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(p.name)+'</title><script>location.replace("'+location.href.split('#')[0]+'#p='+payload+'")<\/script><p>Ouvrez cette feuille depuis l’application Multi Tournoi V2.</p>';
+  const b=new Blob([source],{type:'text/html'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=p.name.replace(/\s+/g,'_')+'_eleves.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);
+}
+
+function studentInit(raw){
+  studentData=dec(raw);document.body.className='student';
+  $('studentTitle').textContent=studentData.t+' — '+studentData.p.name;
+  $('studentInfo').textContent='Cette feuille contient uniquement les '+studentData.p.matches.length+' matchs de '+studentData.p.name+'.';
+  renderStudent();
+}
+function renderStudent(){
+  const p=studentData.p;
+  $('studentMatches').innerHTML=p.matches.map((m,i)=>`<div class="match"><span>${esc(p.teams[m.a])}</span><input id="ss1_${i}" class="score" type="number" min="0"><b>–</b><input id="ss2_${i}" class="score" type="number" min="0"><span>${esc(p.teams[m.b])}</span></div>`).join('');
+}
+function studentResultCode(){
+  const p=studentData.p,r=[];
+  for(let i=0;i<p.matches.length;i++){const a=$('ss1_'+i).value,b=$('ss2_'+i).value;if(a!==''&&b!=='')r.push({id:p.matches[i].id,s1:+a,s2:+b})}
+  if(!r.length)throw Error('Aucun score saisi.');
+  return enc({v:2,pid:p.id,pname:p.name,r});
+}
+function showStudentQr(){
+  try{const code=studentResultCode(),url=location.href.split('#')[0]+'#r='+code;drawQr(url,'QR résultat — '+studentData.p.name,'Le professeur scanne ce QR avec l’appareil photo de sa tablette. Aucun réseau n’est nécessaire.')}catch(e){showStudent(e.message,'bad')}
+}
+async function sendStudentResults(){
+  try{
+    const code=studentResultCode(),text='Résultats '+studentData.p.name+'\n'+code;
+    if(navigator.share)await navigator.share({title:'Résultats '+studentData.p.name,text});
+    else{await navigator.clipboard.writeText(code);showStudent('Code copié : envoyez-le au professeur.','ok')}
+  }catch(e){showStudent(e.message,'bad')}
+}
+async function copyStudentResults(){try{await navigator.clipboard.writeText(studentResultCode());showStudent('Code résultat copié.','ok')}catch(e){showStudent(e.message,'bad')}}
+
+function applyResultCode(code){
+  const d=dec(code.trim()),p=state.pools.find(x=>x.id===d.pid);
+  if(!p)throw Error('Cette poule n’existe pas dans ce tournoi.');let n=0;
+  d.r.forEach(x=>{const m=p.matches.find(y=>y.id===x.id);if(m){m.s1=x.s1;m.s2=x.s2;m.done=true;n++}});
+  saveSilent();render();return {n,p};
+}
+function importResults(){
+  try{const z=applyResultCode($('importCode').value);$('importCode').value='';$('importMsg').innerHTML=`<div class="notice ok">✓ ${z.n} résultat(s) importé(s) pour ${esc(z.p.name)}.</div>`}
+  catch(e){$('importMsg').innerHTML=`<div class="notice bad">${esc(e.message||'Code invalide')}</div>`}
+}
+function openResultScanner(){alert('Ouvrez l’appareil photo de la tablette et scannez le QR affiché par l’élève. Le lien rouvrira automatiquement cette application et importera les scores, même hors ligne.')}
+async function pasteImport(){try{$('importCode').value=await navigator.clipboard.readText()}catch(e){alert('Collage automatique refusé par le navigateur.')}}
+
+function exportBackup(){const b=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='tournoi-v2.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)}
+function importBackup(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.pools)throw 0;state=x;saveSilent();$('title').value=state.title;render()}catch(_){alert('Fichier invalide')}};r.readAsText(f)}
+function resetAll(){if(confirm('Effacer toutes les données locales ?')){localStorage.removeItem(KEY);state={title:'Tournoi EPS',pools:[]};render()}}
+function message(t,c){$('importMsg').innerHTML=`<div class="notice ${c}">${esc(t)}</div>`;setTimeout(()=>$('importMsg').innerHTML='',1800)}
+function showStudent(t,c){$('studentMsg').innerHTML=`<div class="notice ${c}">${esc(t)}</div>`}
+
+window.addEventListener('online',()=>{$('net').textContent='En ligne — cache hors-ligne actif'});
+window.addEventListener('offline',()=>{$('net').textContent='Hors-ligne'});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js');
+const hp=location.hash.match(/^#p=(.+)$/),hr=location.hash.match(/^#r=(.+)$/);
+if(hp){try{studentInit(hp[1])}catch(e){document.body.innerHTML='<div class="wrap"><div class="card"><h2>Lien invalide</h2></div></div>'}}
+else{load();if(hr){try{const z=applyResultCode(hr[1]);history.replaceState(null,'',location.href.split('#')[0]);$('importMsg').innerHTML=`<div class="notice ok">✓ ${z.n} résultat(s) importé(s) automatiquement pour ${esc(z.p.name)}.</div>`}catch(e){$('importMsg').innerHTML=`<div class="notice bad">${esc(e.message||'QR résultat invalide')}</div>`}}}
+</script>
+
+<div id="qrModal" class="modalBg hidden" onclick="if(event.target===this)closeQrModal()">
+  <div class="modalBox">
+    <h2 id="qrModalTitle">QR code</h2>
+    <canvas id="qrCanvas" class="qrCanvas"></canvas>
+    <p id="qrModalText" class="cameraHint"></p>
+    <div class="row" style="justify-content:center"><button class="btn secondary" onclick="closeQrModal()">Fermer</button></div>
+  </div>
+</div>
+</body>
+</html>

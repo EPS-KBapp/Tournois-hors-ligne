@@ -1,0 +1,10 @@
+{
+  "name": "Multi Tournoi V2",
+  "short_name": "Tournoi V2",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f9",
+  "theme_color": "#172033",
+  "lang": "fr",
+  "description": "Gestion de tournois EPS utilisable hors-ligne."
+}
